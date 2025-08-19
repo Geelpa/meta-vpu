@@ -1,93 +1,107 @@
-import { auth, db } from "./firebase-config.js";
-import {
-    signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    signOut,
-    onAuthStateChanged,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+// admin.js
+import { db } from "./firebase-config.js";
 import {
     doc,
     getDoc,
     setDoc,
+    onSnapshot,
     runTransaction,
+    serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const emailInput = document.getElementById("email");
-const passwordInput = document.getElementById("password");
-const loginBtn = document.getElementById("login-btn");
-const registerBtn = document.getElementById("register-btn");
-const logoutBtn = document.getElementById("logout-btn");
-const adminSection = document.getElementById("admin-section");
-const authSection = document.getElementById("auth-section");
-const currentGoal = document.getElementById("current-goal");
-const saleValue = document.getElementById("sale-value");
-const registerSale = document.getElementById("register-sale");
-const newGoal = document.getElementById("new-goal");
-const setGoal = document.getElementById("set-goal");
+// Helper pra garantir que os elementos existem
+const $ = (id) => {
+    const el = document.getElementById(id);
+    if (!el) throw new Error(`Elemento #${id} não encontrado no HTML`);
+    return el;
+};
 
-const goalRef = doc(db, "meta", "principal");
+// Elementos da UI (devem existir no admin.html)
+const metaValueEl = $("metaValue");
+const btnInc = $("btnIncrement");
+const btnDec = $("btnDecrement");
+const btnEdit = $("btnEditMeta");
 
-loginBtn.addEventListener("click", async () => {
-    try {
-        await signInWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
-    } catch (err) {
-        alert("Erro no login: " + err.message);
+// Documento do mês atual (YYYY-MM). Opcional: ?month=2025-08 na URL para escolher outro mês.
+const params = new URLSearchParams(location.search);
+const monthId = params.get("month") || new Date().toISOString().slice(0, 7); // ex.: 2025-08
+
+// Coleção "meta" com documento por mês
+const metaRef = doc(db, "meta", monthId);
+
+// Garante que o documento exista
+async function ensureDoc() {
+    const snap = await getDoc(metaRef);
+    if (!snap.exists()) {
+        await setDoc(
+            metaRef,
+            {
+                total: 0,
+                month: monthId,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+        );
     }
-});
+}
 
-registerBtn.addEventListener("click", async () => {
-    try {
-        await createUserWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
-    } catch (err) {
-        alert("Erro ao registrar: " + err.message);
-    }
-});
-
-logoutBtn.addEventListener("click", async () => {
-    await signOut(auth);
-});
-
-onAuthStateChanged(auth, async (user) => {
-    if (user) {
-        authSection.classList.add("hidden");
-        adminSection.classList.remove("hidden");
-
-        const docSnap = await getDoc(goalRef);
-        if (docSnap.exists()) {
-            const data = docSnap.data();
-            currentGoal.textContent = `Restante: R$ ${data.atual} / Meta: R$ ${data.total}`;
-        } else {
-            currentGoal.textContent = "Nenhuma meta definida.";
-        }
+// Atualização em tempo real
+onSnapshot(metaRef, (snap) => {
+    if (snap.exists()) {
+        const { total = 0 } = snap.data();
+        metaValueEl.textContent = Number.isFinite(total) ? total : 0;
     } else {
-        authSection.classList.remove("hidden");
-        adminSection.classList.add("hidden");
+        metaValueEl.textContent = "0";
     }
 });
 
-registerSale.addEventListener("click", async () => {
-    try {
-        await runTransaction(db, async (transaction) => {
-            const docSnap = await transaction.get(goalRef);
-            if (!docSnap.exists()) throw "Meta não definida";
-            const data = docSnap.data();
-            const novoAtual = data.atual - Number(saleValue.value);
-            transaction.update(goalRef, { atual: novoAtual >= 0 ? novoAtual : 0 });
-        });
-        saleValue.value = "";
-    } catch (err) {
-        alert("Erro ao registrar venda: " + err);
-    }
+// +1 (transacional)
+btnInc.addEventListener("click", async () => {
+    await ensureDoc();
+    await runTransaction(db, async (tx) => {
+        const s = await tx.get(metaRef);
+        const cur =
+            s.exists() && typeof s.data().total === "number" ? s.data().total : 0;
+        tx.set(
+            metaRef,
+            { total: cur + 1, updatedAt: serverTimestamp(), month: monthId },
+            { merge: true }
+        );
+    });
 });
 
-setGoal.addEventListener("click", async () => {
-    try {
-        await setDoc(goalRef, {
-            total: Number(newGoal.value),
-            atual: Number(newGoal.value),
-        });
-        newGoal.value = "";
-    } catch (err) {
-        alert("Erro ao definir meta: " + err.message);
-    }
+// -1 (transacional, sem deixar negativo)
+btnDec.addEventListener("click", async () => {
+    await ensureDoc();
+    await runTransaction(db, async (tx) => {
+        const s = await tx.get(metaRef);
+        const cur =
+            s.exists() && typeof s.data().total === "number" ? s.data().total : 0;
+        const next = Math.max(0, cur - 1);
+        tx.set(
+            metaRef,
+            { total: next, updatedAt: serverTimestamp(), month: monthId },
+            { merge: true }
+        );
+    });
 });
+
+// Editar valor diretamente (aceita inteiro >= 0)
+btnEdit.addEventListener("click", async () => {
+    const input = prompt("Digite o novo valor da meta:");
+    if (input == null) return; // cancelado
+    const val = parseInt(input, 10);
+    if (!Number.isFinite(val) || val < 0) {
+        alert("Valor inválido. Use um número inteiro maior ou igual a 0.");
+        return;
+    }
+    await setDoc(
+        metaRef,
+        { total: val, updatedAt: serverTimestamp(), month: monthId },
+        { merge: true }
+    );
+});
+
+// Inicializa criando o doc se ainda não existir
+ensureDoc().catch(console.error);

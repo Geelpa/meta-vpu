@@ -1,18 +1,26 @@
+// public.js
 import { db } from "./firebase-config.js";
-import { doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+    doc,
+    onSnapshot,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const goalText = document.getElementById("goal-text");
-const goalBar = document.getElementById("goal-bar");
+// Elemento HTML
+const metaValueEl = document.getElementById("publicMetaValue");
 
-const goalRef = doc(db, "meta", "principal");
+// Qual mês vamos exibir? (ex: ?month=2025-08) ou mês atual
+const params = new URLSearchParams(location.search);
+const monthId = params.get("month") || new Date().toISOString().slice(0, 7);
 
-onSnapshot(goalRef, (docSnap) => {
-    if (docSnap.exists()) {
-        const data = docSnap.data();
-        const percent = ((data.total - data.atual) / data.total) * 100;
-        goalText.textContent = `Restante: R$ ${data.atual} / Meta: R$ ${data.total}`;
-        goalBar.style.width = `${percent}%`;
+// Referência ao documento no Firestore
+const metaRef = doc(db, "meta", monthId);
+
+// Atualiza em tempo real
+onSnapshot(metaRef, (snap) => {
+    if (snap.exists()) {
+        const { total = 0 } = snap.data();
+        metaValueEl.textContent = total;
     } else {
-        goalText.textContent = "Nenhuma meta definida.";
+        metaValueEl.textContent = "0";
     }
 });
