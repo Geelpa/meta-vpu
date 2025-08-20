@@ -7,28 +7,20 @@
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
-<body class="bg-yellow-500 flex items-center justify-center min-h-screen">
-    <div class="bg-white shadow-lg rounded-2xl p-8 w-full max-w-md text-center">
-        <h1 class="text-2xl font-bold text-gray-800 mb-6">Gerenciar Meta</h1>
+<body class="bg-yellow-500 min-h-screen flex items-center justify-center">
+    <div class="bg-white shadow-xl rounded-xl p-8 w-full max-w-md">
+        <h1 class="text-2xl font-bold mb-4 text-gray-800">Administração da Meta</h1>
+        <p class="mb-4">Meta atual: <span id="adminMetaValue" class="font-bold text-orange-600 text-xl">0</span></p>
 
-        <p class="text-lg text-gray-600 mb-6">
-            Meta atual: <span id="metaValue" class="font-bold text-3xl text-emerald-600">0</span>
-        </p>
-
-        <div class="flex gap-4 justify-center">
-            <button id="btnIncrement"
-                class="px-4 py-2 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 transition">
-                +1
-            </button>
-
-            <button id="btnDecrement" class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition">
-                -1
-            </button>
+        <div class="flex gap-2 mb-4">
+            <button id="decrementBtn" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600">-1</button>
+            <button id="incrementBtn" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">+1</button>
         </div>
 
-        <button id="btnEditMeta" class="mt-6 px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition">
-            Editar Meta
-        </button>
+        <div class="flex gap-2">
+            <input id="newMetaValue" type="number" placeholder="Nova meta" class="border rounded px-3 py-2 w-full" />
+            <button id="setMetaBtn" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">Definir</button>
+        </div>
     </div>
 
     <script type="module" src="admin.js"></script>
